@@ -1,0 +1,23 @@
+Source: pnpm
+Section: devel
+Priority: optional
+Maintainer: Joe Ma <rikkaneko23@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake,
+ pkg-config,
+ git <!nocheck>,
+ nodejs <!nocheck>,
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://pnpm.io
+
+Package: pnpm
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: ca-certificates
+Suggests: git
+Description: Fast, disk space efficient package manager
+ Native Rust CLI for pnpm, a fast and disk-space-efficient package manager
+ using a content-addressable store. Runs as a standalone executable without
+ requiring Node.js or npm.

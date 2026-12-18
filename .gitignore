@@ -90,3 +90,17 @@ pnpr-bins-*
 
 # Grammars installed by `vale sync`.
 /.config/vale/styles/config/
+
+# Local Debian packaging artifacts and prefetched Cargo cache
+/dist/debian/
+/.debian-cargo-home/
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/pnpm/
+/debian/pnpm-dbgsym/
+/debian/*.debhelper
+/debian/*.log
+/debian/*.substvars
+
+reports/

@@ -1,0 +1,46 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/architecture.mk
+
+# These definitions support native Debian 13 builds on the two published architectures
+# without depending on Debian's older rustc package for /usr/share/rustc/architecture.mk.
+ifeq ($(DEB_HOST_ARCH),amd64)
+DEB_HOST_RUST_TYPE := x86_64-unknown-linux-gnu
+else ifeq ($(DEB_HOST_ARCH),arm64)
+DEB_HOST_RUST_TYPE := aarch64-unknown-linux-gnu
+else
+$(error Unsupported architecture $(DEB_HOST_ARCH); use amd64 or arm64)
+endif
+ifneq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+$(error Cross-compilation is not supported; build on the target architecture)
+endif
+
+export DEB_BUILD_MAINT_OPTIONS := hardening=+all
+include /usr/share/dpkg/buildflags.mk
+
+# Prefetch into this local cache before dpkg-buildpackage; build and test never fetch crates.
+export CARGO_HOME := $(CURDIR)/.debian-cargo-home
+export CARGO_TARGET_DIR := $(CURDIR)/target/debian
+export CARGO_NET_OFFLINE := true
+export DEB_HOST_RUST_TYPE
+export CARGO_PROFILE_RELEASE_DEBUG := 2
+export CARGO_PROFILE_RELEASE_STRIP := none
+export RUSTFLAGS := -C debuginfo=2 $(foreach flag,$(LDFLAGS),-C link-arg=$(flag))
+unexport CARGO_ENCODED_RUSTFLAGS
+JOBS := $(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),1)
+
+# Inline make recipes avoid tab indentation; dh owns the standard packaging sequence.
+%:; dh $@ --buildsystem=none;
+
+# Override the root crate's strip setting so dh_strip receives symbols for stripping and -dbgsym.
+override_dh_auto_build:; cargo build --release --locked --offline -p pnpm-cli --bin pnpm --target $(DEB_HOST_RUST_TYPE) --jobs $(JOBS) --config 'profile.release.package.pnpm-cli.strip="none"';
+
+# Run pnpm-cli unit tests offline; avoids linking pnpr integration tests and fat-LTO test harnesses.
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+override_dh_auto_test:; cargo test --locked --offline -p pnpm-cli --lib --bins --target $(DEB_HOST_RUST_TYPE) --jobs $(JOBS);
+else
+override_dh_auto_test:;
+endif
+
+# dpkg-buildpackage cleans before building; the prefetched registry must survive that clean.
+override_dh_clean:; dh_clean --exclude=.debian-cargo-home;

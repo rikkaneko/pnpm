@@ -1,0 +1,92 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: pnpm
+Source: https://github.com/pnpm/pnpm
+
+Files: *
+Copyright:
+ 2015-2016 Rico Sta. Cruz and other contributors
+ 2016-2026 Zoltan Kochan and other contributors
+License: MIT
+
+Files: pnpm/crates/real-hoist/*
+       pnpm/crates/package-extensions/*
+Copyright:
+ 2016-present Yarn Contributors
+ 2016-2026 Zoltan Kochan and other contributors
+License: MIT and BSD-2-Clause
+Comment:
+ Incorporates a Rust port of the hoisting algorithm from @yarnpkg/nm and
+ compatibility database from @yarnpkg/extensions (see
+ pnpm/npm/pnpm/THIRD-PARTY-NOTICES.md).
+
+Files: vendor/tar/*
+Copyright: tar-rs contributors
+License: MIT or Apache-2.0
+
+Files: vendor/deno_task_shell/*
+Copyright: Deno authors
+License: MIT
+
+Files: pnpr/*
+Copyright: 2026 Zoltan Kochan (https://kochan.io)
+License: PolyForm-Shield-1.0.0
+Comment:
+ Present in the upstream monorepo source tree; not built or linked into
+ the pnpm binary package.
+
+Files: debian/*
+Copyright: 2026 Joe Ma <rikkaneko23@gmail.com>
+License: MIT
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in
+ all copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ THE SOFTWARE.
+
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License, Version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+
+License: BSD-2-Clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are met:
+ .
+ 1. Redistributions of source code must retain the above copyright notice, this
+    list of conditions and the following disclaimer.
+ .
+ 2. Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+License: PolyForm-Shield-1.0.0
+ PolyForm Shield License 1.0.0
+ https://polyformproject.org/licenses/shield/1.0.0
+ .
+ Required Notice: Copyright 2026 Zoltan Kochan (https://kochan.io)
+ .
+ See pnpr/LICENSE.md in the upstream source repository for the complete text.
