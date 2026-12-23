@@ -60,6 +60,7 @@ class TestDebianMetadata(unittest.TestCase):
     self.assertIn("cmake,", control)
     self.assertIn("pkg-config,", control)
     self.assertNotIn("rustc", control)
+    self.assertNotIn("nodejs", control)
     self.assertIn("Depends: ${shlibs:Depends}, ${misc:Depends}\n", control)
     self.assertIn("Recommends: ca-certificates\n", control)
     self.assertIn("Suggests: git\n", control)
@@ -85,7 +86,12 @@ class TestDebianMetadata(unittest.TestCase):
     self.assertNotIn('strip="none"', rules)
     self.assertIn("cargo build --profile $(PNPM_CARGO_PROFILE) --locked --offline -p pnpm-cli --bin pnpm", rules)
     self.assertIn("override_dh_strip:; dh_strip --no-automatic-dbgsym;", rules)
-    self.assertIn("cargo test --locked --offline -p pnpm-cli --lib --bins", rules)
+    self.assertIn(
+      "TEST_CRATES := pnpm-lockfile pnpm-package-manifest pnpm-package-name pnpm-workspace pnpm-deps-path pnpm-tarball pnpm-store-dir",
+      rules,
+    )
+    self.assertIn("cargo test --locked --offline --lib $(foreach crate,$(TEST_CRATES),-p $(crate))", rules)
+    self.assertNotIn("cargo test --locked --offline -p pnpm-cli", rules)
     self.assertIn("dh_clean --exclude=.debian-cargo-home", rules)
 
   def test_changelog_matches_upstream_version_and_copyright_covers_licenses(self) -> None:
@@ -612,6 +618,7 @@ print(val)
     self.assertEqual(len(apt_install_lines), 1)
     self.assertIn("--no-install-recommends", apt_install_lines[0])
     self.assertIn("cmake", apt_install_lines[0])
+    self.assertNotIn(" nodejs", apt_install_lines[0])
     self.assertNotIn(" rustc", apt_install_lines[0])
     self.assertNotIn(" cargo", apt_install_lines[0])
 

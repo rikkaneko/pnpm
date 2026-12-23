@@ -49,9 +49,10 @@ ifeq ($(PNPM_CARGO_PROFILE),release)
 override_dh_strip:; dh_strip --no-automatic-dbgsym;
 endif
 
-# Run pnpm-cli unit tests offline; avoids linking pnpr integration tests and fat-LTO test harnesses.
+# Run offline unit tests on core pnpm library crates without compiling pnpr/libsql dev-dependencies.
+TEST_CRATES := pnpm-lockfile pnpm-package-manifest pnpm-package-name pnpm-workspace pnpm-deps-path pnpm-tarball pnpm-store-dir
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
-override_dh_auto_test:; cargo test --locked --offline -p pnpm-cli --lib --bins --target $(DEB_HOST_RUST_TYPE) --jobs $(JOBS);
+override_dh_auto_test:; cargo test --locked --offline --lib $(foreach crate,$(TEST_CRATES),-p $(crate)) --target $(DEB_HOST_RUST_TYPE) --jobs $(JOBS);
 else
 override_dh_auto_test:;
 endif

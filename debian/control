@@ -6,8 +6,6 @@ Build-Depends:
  debhelper-compat (= 13),
  cmake,
  pkg-config,
- git <!nocheck>,
- nodejs <!nocheck>,
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Homepage: https://pnpm.io

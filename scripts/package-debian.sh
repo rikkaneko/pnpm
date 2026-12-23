@@ -185,8 +185,8 @@ fi;
 dependencies=(dpkg-dev binutils coreutils gawk tar);
 tools=(bash dpkg dpkg-deb awk sed grep tr mktemp tar realpath nproc cp mv ln chmod mkdir rmdir rm install dirname basename cmp);
 if [[ "$action" != repo ]]; then
-  dependencies+=(build-essential debhelper cmake pkg-config git nodejs ca-certificates devscripts lintian jq);
-  tools+=(cargo rustc cmake pkg-config git node dh dpkg-buildpackage dpkg-parsechangelog dch dscverify lintian jq cmp);
+  dependencies+=(build-essential debhelper cmake pkg-config git ca-certificates devscripts lintian jq);
+  tools+=(cargo rustc cmake pkg-config git dh dpkg-buildpackage dpkg-parsechangelog dch dscverify lintian jq cmp);
 fi;
 if [[ "$needs_key" == true ]]; then
   dependencies+=(gnupg gpgv);

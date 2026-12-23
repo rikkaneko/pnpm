@@ -6,7 +6,7 @@ Build `pnpm` on **native Debian 13 (Trixie)**, once on amd64 and once on arm64, 
 
 | Purpose | Debian packages / toolchain |
 | --- | --- |
-| Build and package | `build-essential debhelper cmake pkg-config git nodejs dpkg-dev binutils ca-certificates`; Rust `1.100.1` via `rustup` |
+| Build and package | `build-essential debhelper cmake pkg-config git dpkg-dev binutils ca-certificates`; Rust `1.100.1` via `rustup` |
 | Changelog maintenance | `devscripts` (provides `dch`) |
 | Workflow automation | Build/repository tools above plus `jq gnupg gpgv lintian`; Debian's `coreutils gawk tar` |
 | Repository management | `reprepro gnupg dpkg-dev` |
@@ -27,7 +27,7 @@ rustup toolchain install 1.100.1;
 
 Install the default profile (`rustup toolchain install 1.100.1`) so every component requested by `rust-toolchain.toml` is available offline. If you prefer `--profile minimal`, export `RUSTUP_TOOLCHAIN=1.100.1` so `rustup` does not try to download extra components during an offline build. Preserve `Cargo.lock` and do not use `cargo update` or `--ignore-rust-version` to work around toolchain mismatches.
 
-`cmake` and `pkg-config` are needed to build native C dependencies (`aws-lc-sys`, `libmimalloc-sys`, bundled `libsqlite3-sys`). `git` and `nodejs` (`<!nocheck>`) are used only by `pnpm-cli` unit tests during the build (no `npm` is needed); the built `pnpm` binary package has no runtime dependency on `nodejs` or `npm`.
+`cmake` and `pkg-config` are needed to build native C dependencies (`aws-lc-sys`, `libmimalloc-sys`, bundled `libsqlite3-sys`), and `git` supports fetching Git-patched Cargo dependencies. Neither building nor running the `pnpm` binary package requires `nodejs` or `npm`.
 
 ## Automate the workflow
 
@@ -108,7 +108,7 @@ On both native Debian machines:
 
 ```sh
 sudo apt-get update;
-sudo apt-get install --no-install-recommends build-essential debhelper cmake pkg-config git nodejs dpkg-dev binutils ca-certificates devscripts rustup;
+sudo apt-get install --no-install-recommends build-essential debhelper cmake pkg-config git dpkg-dev binutils ca-certificates devscripts rustup;
 rustup toolchain install 1.100.1;
 cd /path/to/pnpm;
 rustc --version;
@@ -134,7 +134,7 @@ dpkg-buildpackage --build=binary --no-sign;
 
 Prefetch must succeed with the same compiler/toolchain and lockfile used for the build; it caches both crates.io crates and the Git patches declared in `Cargo.toml`. `RUSTUP_HOME` stays at its normal location (default `$HOME/.rustup`) while `CARGO_HOME` isolates the downloaded crates. The rules explicitly select Debian's native GNU/Linux Rust target, raise `amd64` code generation to the generic `x86-64-v3` microarchitecture (`-C target-cpu=x86-64-v3`, requiring an x86-64-v3-capable CPU at build/test and runtime; `arm64` keeps its standard baseline), build only `-p pnpm-cli --bin pnpm` using `Cargo.toml`'s selected profile (`PNPM_CARGO_PROFILE=release` by default, or `PNPM_CARGO_PROFILE=release-debug`), use `--locked --offline`, and set `CARGO_NET_OFFLINE=true`. Missing cached crates fail the build instead of triggering downloads. Repeat the prefetch step when changing the lockfile, target, or compiler. Cargo's registry cache stays in `.debian-cargo-home/`; compiled files go in `target/debian/`. Debian's initial clean removes compiled output and debhelper state while retaining the prefetched cache. To discard that cache later, remove `.debian-cargo-home/` explicitly after all builds finish.
 
-[`dpkg-buildpackage`](https://manpages.debian.org/trixie/dpkg-dev/dpkg-buildpackage.1.en.html) runs `pnpm-cli` unit tests through debhelper and writes artifacts to the **parent directory** of the checkout. For the initial version, the main packages are:
+[`dpkg-buildpackage`](https://manpages.debian.org/trixie/dpkg-dev/dpkg-buildpackage.1.en.html) runs offline core `pnpm` library unit tests through debhelper (avoiding `pnpm-cli`'s `pnpr`/`libsql` dev-dependencies) and writes artifacts to the **parent directory** of the checkout. For the initial version, the main packages are:
 
 ```text
 ../pnpm_12.30.1-1_amd64.deb
@@ -210,7 +210,7 @@ mkdir -p "$scratch/project";
 );
 ```
 
-Run the extracted binary outside the `pnpm` checkout directory (or with `PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false`) so root `package.json`'s `packageManager` pin does not attempt to dispatch to a different version. The normal package build runs `cargo test --locked --offline -p pnpm-cli --lib --bins`; use `DEB_BUILD_OPTIONS=nocheck` only when deliberately skipping tests, and record that skip. Review Lintian findings before publishing. Check install/remove on a disposable native Debian machine of **each architecture**:
+Run the extracted binary outside the `pnpm` checkout directory (or with `PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false`) so root `package.json`'s `packageManager` pin does not attempt to dispatch to a different version. The normal package build runs offline unit tests across the core `pnpm` library crates (`pnpm-lockfile`, `pnpm-package-manifest`, `pnpm-package-name`, `pnpm-workspace`, `pnpm-deps-path`, `pnpm-tarball`, `pnpm-store-dir`), avoiding `pnpr`/`libsql` dev-dependencies; use `DEB_BUILD_OPTIONS=nocheck` only when deliberately skipping tests, and record that skip. Review Lintian findings before publishing. Check install/remove on a disposable native Debian machine of **each architecture**:
 
 ```sh
 sudo apt-get install "$package";
