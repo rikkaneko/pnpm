@@ -6,8 +6,10 @@ include /usr/share/dpkg/architecture.mk
 # without depending on Debian's older rustc package for /usr/share/rustc/architecture.mk.
 ifeq ($(DEB_HOST_ARCH),amd64)
 DEB_HOST_RUST_TYPE := x86_64-unknown-linux-gnu
+ARCH_RUSTFLAGS := -C target-cpu=x86-64-v3
 else ifeq ($(DEB_HOST_ARCH),arm64)
 DEB_HOST_RUST_TYPE := aarch64-unknown-linux-gnu
+ARCH_RUSTFLAGS :=
 else
 $(error Unsupported architecture $(DEB_HOST_ARCH); use amd64 or arm64)
 endif
@@ -18,22 +20,34 @@ endif
 export DEB_BUILD_MAINT_OPTIONS := hardening=+all
 include /usr/share/dpkg/buildflags.mk
 
+# Select the Cargo profile defined in Cargo.toml (release or release-debug).
+PNPM_CARGO_PROFILE ?= release
+ifneq ($(PNPM_CARGO_PROFILE),release)
+ifneq ($(PNPM_CARGO_PROFILE),release-debug)
+$(error Unsupported PNPM_CARGO_PROFILE $(PNPM_CARGO_PROFILE); use release or release-debug)
+endif
+endif
+export PNPM_CARGO_PROFILE
+
 # Prefetch into this local cache before dpkg-buildpackage; build and test never fetch crates.
 export CARGO_HOME := $(CURDIR)/.debian-cargo-home
 export CARGO_TARGET_DIR := $(CURDIR)/target/debian
 export CARGO_NET_OFFLINE := true
 export DEB_HOST_RUST_TYPE
-export CARGO_PROFILE_RELEASE_DEBUG := 2
-export CARGO_PROFILE_RELEASE_STRIP := none
-export RUSTFLAGS := -C debuginfo=2 $(foreach flag,$(LDFLAGS),-C link-arg=$(flag))
+export RUSTFLAGS := $(strip $(ARCH_RUSTFLAGS) $(foreach flag,$(LDFLAGS),-C link-arg=$(flag)))
 unexport CARGO_ENCODED_RUSTFLAGS
 JOBS := $(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),1)
 
 # Inline make recipes avoid tab indentation; dh owns the standard packaging sequence.
 %:; dh $@ --buildsystem=none;
 
-# Override the root crate's strip setting so dh_strip receives symbols for stripping and -dbgsym.
-override_dh_auto_build:; cargo build --release --locked --offline -p pnpm-cli --bin pnpm --target $(DEB_HOST_RUST_TYPE) --jobs $(JOBS) --config 'profile.release.package.pnpm-cli.strip="none"';
+# Build pnpm using Cargo.toml's selected profile (release or release-debug) without overriding profile flags.
+override_dh_auto_build:; cargo build --profile $(PNPM_CARGO_PROFILE) --locked --offline -p pnpm-cli --bin pnpm --target $(DEB_HOST_RUST_TYPE) --jobs $(JOBS);
+
+# Avoid emitting a pnpm-dbgsym package when building the stripped release profile.
+ifeq ($(PNPM_CARGO_PROFILE),release)
+override_dh_strip:; dh_strip --no-automatic-dbgsym;
+endif
 
 # Run pnpm-cli unit tests offline; avoids linking pnpr integration tests and fat-LTO test harnesses.
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))

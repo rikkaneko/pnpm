@@ -14,6 +14,7 @@ label="${PNPM_LABEL:-pnpm}";
 amd64_package="${PNPM_AMD64_PACKAGE:-}";
 arm64_package="${PNPM_ARM64_PACKAGE:-}";
 jobs="${PNPM_JOBS:-}";
+cargo_profile="${PNPM_CARGO_PROFILE:-release}";
 install_deps="${PNPM_INSTALL_DEPS:-false}";
 skip_fetch="${PNPM_SKIP_FETCH:-false}";
 no_sign_build="${PNPM_NO_SIGN_BUILD:-false}";
@@ -39,6 +40,7 @@ while (($#)); do
         '  --amd64-package FILE     PNPM_AMD64_PACKAGE; existing main package' \
         '  --arm64-package FILE     PNPM_ARM64_PACKAGE; existing main package' \
         '  --jobs NUMBER            PNPM_JOBS; default: processor count' \
+        '  --profile PROFILE        PNPM_CARGO_PROFILE; release or release-debug (default: release)' \
         '  --install-deps           PNPM_INSTALL_DEPS; permit apt-get installation of Debian build/repo packages' \
         '  --skip-fetch             PNPM_SKIP_FETCH; use the existing Cargo cache' \
         '  --no-sign-build          PNPM_NO_SIGN_BUILD; repository is still signed' \
@@ -58,7 +60,7 @@ while (($#)); do
     --skip-fetch) skip_fetch=true; shift ;;
     --no-sign-build) no_sign_build=true; shift ;;
     --ci) ci=true; shift ;;
-    --action|--username|--email|--gpg-sign-key|--version|--output-dir|--repo-dir|--cache-dir|--origin|--label|--amd64-package|--arm64-package|--jobs)
+    --action|--username|--email|--gpg-sign-key|--version|--output-dir|--repo-dir|--cache-dir|--origin|--label|--amd64-package|--arm64-package|--jobs|--profile)
       if (($# < 2)) || [[ -z "$2" || "$2" == --* ]]; then
         printf 'Missing value for %s\n' "$1" >&2;
         exit 1;
@@ -77,6 +79,7 @@ while (($#)); do
         --amd64-package) amd64_package="$2" ;;
         --arm64-package) arm64_package="$2" ;;
         --jobs) jobs="$2" ;;
+        --profile) cargo_profile="$2" ;;
       esac;
       shift 2;
       ;;
@@ -107,6 +110,10 @@ if [[ -n "$version" && ! "$version" =~ ^[0-9][A-Za-z0-9.+~:-]*$ ]]; then
 fi;
 if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
   printf '%s\n' '--jobs must be a positive integer.' >&2;
+  exit 1;
+fi;
+if [[ "$cargo_profile" != release && "$cargo_profile" != release-debug ]]; then
+  printf '%s\n' 'Invalid Cargo profile: choose release or release-debug.' >&2;
   exit 1;
 fi;
 if [[ ! "$origin" =~ [^[:space:]] || ! "$label" =~ [^[:space:]] \
@@ -348,6 +355,7 @@ if [[ "$action" != repo ]]; then
   ln -s -- "$cache_dir" "$source_dir/.debian-cargo-home";
   export DEBFULLNAME="$username" DEBEMAIL="$email";
   export CARGO_HOME="$source_dir/.debian-cargo-home";
+  export PNPM_CARGO_PROFILE="$cargo_profile";
   export DEB_BUILD_OPTIONS="parallel=$jobs";
   unset DEB_BUILD_PROFILES;
   cd -- "$source_dir";

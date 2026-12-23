@@ -42,7 +42,7 @@ class TestDebianMetadata(unittest.TestCase):
     self.assertEqual((REPO_ROOT / "debian/clean").read_text(encoding="utf-8").strip(), "target/debian/")
     self.assertEqual(
       (REPO_ROOT / "debian/pnpm.install").read_text(encoding="utf-8").strip(),
-      "target/debian/${env:DEB_HOST_RUST_TYPE}/release/pnpm usr/bin",
+      "target/debian/${env:DEB_HOST_RUST_TYPE}/${env:PNPM_CARGO_PROFILE}/pnpm usr/bin",
     )
     docs_lines: List[str] = [
       line.strip()
@@ -71,10 +71,20 @@ class TestDebianMetadata(unittest.TestCase):
     rules: str = rules_path.read_text(encoding="utf-8")
     self.assertNotIn("include /usr/share/rustc/architecture.mk", rules)
     self.assertIn("x86_64-unknown-linux-gnu", rules)
+    self.assertIn("ARCH_RUSTFLAGS := -C target-cpu=x86-64-v3", rules)
     self.assertIn("aarch64-unknown-linux-gnu", rules)
+    self.assertIn("ARCH_RUSTFLAGS :=\n", rules)
+    self.assertIn("PNPM_CARGO_PROFILE ?= release", rules)
+    self.assertIn("ifneq ($(PNPM_CARGO_PROFILE),release)", rules)
+    self.assertIn("ifneq ($(PNPM_CARGO_PROFILE),release-debug)", rules)
+    self.assertIn("export PNPM_CARGO_PROFILE", rules)
     self.assertIn("export CARGO_NET_OFFLINE := true", rules)
-    self.assertIn("cargo build --release --locked --offline -p pnpm-cli --bin pnpm", rules)
-    self.assertIn('profile.release.package.pnpm-cli.strip="none"', rules)
+    self.assertNotIn("CARGO_PROFILE_RELEASE_DEBUG", rules)
+    self.assertNotIn("CARGO_PROFILE_RELEASE_STRIP", rules)
+    self.assertNotIn("-C debuginfo=2", rules)
+    self.assertNotIn('strip="none"', rules)
+    self.assertIn("cargo build --profile $(PNPM_CARGO_PROFILE) --locked --offline -p pnpm-cli --bin pnpm", rules)
+    self.assertIn("override_dh_strip:; dh_strip --no-automatic-dbgsym;", rules)
     self.assertIn("cargo test --locked --offline -p pnpm-cli --lib --bins", rules)
     self.assertIn("dh_clean --exclude=.debian-cargo-home", rules)
 
@@ -333,6 +343,7 @@ with log.open("a", encoding="utf-8") as fh:
     f"dpkg-buildpackage args={{' '.join(sys.argv[1:])}} "
     f"deb_opts={{os.environ.get('DEB_BUILD_OPTIONS', '')}} "
     f"deb_profiles={{os.environ.get('DEB_BUILD_PROFILES', '')}} "
+    f"cargo_profile={{os.environ.get('PNPM_CARGO_PROFILE', '')}} "
     f"offline={{os.environ.get('CARGO_NET_OFFLINE', '')}} "
     f"has_podlet={{int(pathlib.Path('podlet').exists())}} "
     f"has_node_modules={{int(pathlib.Path('node_modules').exists())}} "
@@ -364,7 +375,8 @@ deb_path.write_text(json.dumps({{
   "Maintainer": maintainer,
   "Payload": f"built-{{ver}}-{{arch}}",
 }}, sort_keys=True), encoding="utf-8")
-dbgsym_path.write_text("dbgsym-data\\n", encoding="utf-8")
+if os.environ.get("PNPM_CARGO_PROFILE") == "release-debug":
+  dbgsym_path.write_text("dbgsym-data\\n", encoding="utf-8")
 signed_marker = "SIGNED" if "--no-sign" not in sys.argv[1:] else "UNSIGNED"
 changes_path.write_text(f"Changes: {{ver}} {{signed_marker}}\\n", encoding="utf-8")
 buildinfo_path.write_text(f"Buildinfo: {{ver}} {{signed_marker}}\\n", encoding="utf-8")
@@ -545,6 +557,7 @@ print(val)
       (["--action", "build", "--username", "Good Name", "--email", "not-an-email", "--no-sign-build"], {}, "--email"),
       (["--action", "build", "--username", "Good Name", "--email", "a@example.com", "--version", "-1", "--no-sign-build"], {}, "Invalid Debian version"),
       (["--action", "build", "--username", "Good Name", "--email", "a@example.com", "--jobs", "0", "--no-sign-build"], {}, "--jobs"),
+      (["--action", "build", "--username", "Good Name", "--email", "a@example.com", "--profile", "dev", "--no-sign-build"], {}, "Invalid Cargo profile"),
       (["--action", "build", "--username", "Good Name", "--email", "a@example.com", "--gpg-sign-key", "SHORT"], {}, "full primary-key fingerprint"),
       (["--action", "repo", "--gpg-sign-key", FINGERPRINT_A], {}, "--amd64-package"),
       (["--action", "build", "--username", "Good Name", "--email", "a@example.com", "--no-sign-build", "--amd64-package", "/tmp/x.deb"], {}, "only to repo/all"),
@@ -593,10 +606,14 @@ print(val)
     self.assertEqual(res.returncode, 0, res.stderr)
     log_text: str = self.log_file.read_text(encoding="utf-8")
     self.assertIn("sudo -n env DEBIAN_FRONTEND=noninteractive apt-get update", log_text)
-    self.assertIn("apt-get install -y --no-install-recommends", log_text)
-    self.assertIn("cmake", log_text)
-    self.assertNotIn(" rustc", log_text)
-    self.assertNotIn(" cargo", log_text)
+    apt_install_lines: List[str] = [
+      line for line in log_text.splitlines() if line.startswith("apt-get install ")
+    ]
+    self.assertEqual(len(apt_install_lines), 1)
+    self.assertIn("--no-install-recommends", apt_install_lines[0])
+    self.assertIn("cmake", apt_install_lines[0])
+    self.assertNotIn(" rustc", apt_install_lines[0])
+    self.assertNotIn(" cargo", apt_install_lines[0])
 
   def test_signed_all_amd64_happy_path_preserves_checkout_and_verifies_repo(self) -> None:
     orig_control: str = (self.project / "debian/control").read_text(encoding="utf-8")
@@ -645,7 +662,7 @@ print(val)
 
     artifact_dir: Path = out_dir / "12.30.1-1/amd64"
     self.assertTrue((artifact_dir / "pnpm_12.30.1-1_amd64.deb").is_file())
-    self.assertTrue((artifact_dir / "pnpm-dbgsym_12.30.1-1_amd64.deb").is_file())
+    self.assertFalse((artifact_dir / "pnpm-dbgsym_12.30.1-1_amd64.deb").exists())
     self.assertTrue((artifact_dir / "pnpm_12.30.1-1_amd64.changes").is_file())
     self.assertTrue((artifact_dir / "pnpm_12.30.1-1_amd64.buildinfo").is_file())
     self.assertFalse((out_dir / "12.30.1-1/.amd64.lock").exists())
@@ -654,7 +671,7 @@ print(val)
     self.assertIn(f"rustc cwd={self.project}", log_text)
     self.assertIn("cargo offline=false", log_text)
     self.assertIn("fetch --locked --target x86_64-unknown-linux-gnu", log_text)
-    self.assertIn("deb_opts=parallel=2 deb_profiles= offline=true", log_text)
+    self.assertIn("deb_opts=parallel=2 deb_profiles= cargo_profile=release offline=true", log_text)
     self.assertIn("has_podlet=0 has_node_modules=0 has_git=0", log_text)
     self.assertIn(f"--sign-key={FINGERPRINT_A} --force-sign", log_text)
     self.assertIn("maint=CLI Maintainer <cli@example.com>", log_text)
@@ -703,7 +720,7 @@ print(val)
     # New version keeps previous changelog history instead of replacing it.
     self.assertIn("built-changelog-lines=11", log_text)
 
-    # Signed CI build must pass the noninteractive gpg wrapper.
+    # Signed CI build with --profile release-debug overrides env and collects -dbgsym.
     self.log_file.unlink()
     out_ci: Path = self.root / "out-ci-signed"
     res_ci: subprocess.CompletedProcess[str] = self._run_workflow(
@@ -718,11 +735,16 @@ print(val)
         FINGERPRINT_A,
         "--output-dir",
         str(out_ci),
+        "--profile",
+        "release-debug",
         "--ci",
       ],
+      extra_env={"PNPM_CARGO_PROFILE": "release"},
     )
     self.assertEqual(res_ci.returncode, 0, res_ci.stderr)
+    self.assertTrue((out_ci / "12.30.1-1/amd64/pnpm-dbgsym_12.30.1-1_amd64.deb").is_file())
     ci_log: str = self.log_file.read_text(encoding="utf-8")
+    self.assertIn("cargo_profile=release-debug", ci_log)
     self.assertIn("--pinentry-mode error", ci_log)
     self.assertIn("--sign-command=", ci_log)
 
