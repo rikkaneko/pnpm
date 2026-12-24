@@ -1,0 +1,2 @@
+# yaml_serde depends on libyaml-rs (a pure-Rust port of libyaml), whose error strings match Lintian's libyaml signature.
+pnpm: embedded-library libyaml*

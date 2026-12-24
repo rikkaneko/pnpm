@@ -50,6 +50,8 @@ class TestDebianMetadata(unittest.TestCase):
       if line.strip()
     ]
     self.assertEqual(docs_lines, ["README.md", "pnpm/npm/pnpm/THIRD-PARTY-NOTICES.md"])
+    lintian_overrides: str = (REPO_ROOT / "debian/pnpm.lintian-overrides").read_text(encoding="utf-8")
+    self.assertIn("pnpm: embedded-library libyaml*", lintian_overrides)
 
   def test_control_has_no_runtime_node_or_npm_dependency(self) -> None:
     control: str = (REPO_ROOT / "debian/control").read_text(encoding="utf-8")

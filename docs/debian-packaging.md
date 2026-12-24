@@ -210,7 +210,7 @@ mkdir -p "$scratch/project";
 );
 ```
 
-Run the extracted binary outside the `pnpm` checkout directory (or with `PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false`) so root `package.json`'s `packageManager` pin does not attempt to dispatch to a different version. The normal package build runs offline unit tests across the core `pnpm` library crates (`pnpm-lockfile`, `pnpm-package-manifest`, `pnpm-package-name`, `pnpm-workspace`, `pnpm-deps-path`, `pnpm-tarball`, `pnpm-store-dir`), avoiding `pnpr`/`libsql` dev-dependencies; use `DEB_BUILD_OPTIONS=nocheck` only when deliberately skipping tests, and record that skip. Review Lintian findings before publishing. Check install/remove on a disposable native Debian machine of **each architecture**:
+Run the extracted binary outside the `pnpm` checkout directory (or with `PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false`) so root `package.json`'s `packageManager` pin does not attempt to dispatch to a different version. The normal package build runs offline unit tests across the core `pnpm` library crates (`pnpm-lockfile`, `pnpm-package-manifest`, `pnpm-package-name`, `pnpm-workspace`, `pnpm-deps-path`, `pnpm-tarball`, `pnpm-store-dir`), avoiding `pnpr`/`libsql` dev-dependencies; use `DEB_BUILD_OPTIONS=nocheck` only when deliberately skipping tests, and record that skip. Review Lintian findings before publishing. `debian/pnpm.lintian-overrides` overrides the `embedded-library libyaml` false positive triggered by `yaml_serde`'s pure-Rust `libyaml-rs` crate; `initial-upload-closes-no-bugs` and `no-manual-page` are expected warnings for a private CLI package. Check install/remove on a disposable native Debian machine of **each architecture**:
 
 ```sh
 sudo apt-get install "$package";
